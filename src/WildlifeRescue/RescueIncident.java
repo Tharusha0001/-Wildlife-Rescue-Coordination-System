@@ -33,4 +33,53 @@ public class RescueIncident implements Reportable, Comparable<RescueIncident> {
         this.specialRequirements = new ArrayList<>(specialRequirements);
         this.reporterContact = reporterContact.trim().replace(",", " ");
     }
+    public String getIncidentId() { return incidentId; }
+    public Animal getAnimal() { return animal; }
+    public Condition getCondition() { return condition; }
+    public String getLocation() { return location; }
+    public boolean isImmediateDanger() { return immediateDanger; }
+    public List<String> getSpecialRequirements() { return new ArrayList<>(specialRequirements); }
+    public String getReporterContact() { return reporterContact; }
+    public int getPriorityScore() { return priorityScore; }
+    public PriorityLevel getPriority() { return priority; }
+    public IncidentStatus getStatus() { return status; }
+    public String getAssignedTeamId() { return assignedTeamId; }
+
+    // ----- setters -----
+    public void setPriorityScore(int score) throws InvalidInputEx {
+        if (score < 0) {
+            throw new InvalidInputEx("Invalid priority score: " + score);
+        }
+        this.priorityScore = score;
+    }
+
+    public void setPriority(PriorityLevel priority) { this.priority = priority; }
+
+    public void setStatus(IncidentStatus status) { this.status = status; }
+
+    public void setAssignedTeamId(String teamId) {
+        this.assignedTeamId = (teamId == null) ? "" : teamId;
+    }
+
+    @Override
+    public int compareTo(RescueIncident other) {
+        int byLevel = Integer.compare(priority.getRank(), other.priority.getRank());
+        if (byLevel != 0) {
+            return byLevel;
+        }
+        return Integer.compare(other.priorityScore, priorityScore);
+    }
+
+    @Override
+    public String toReportLine() {
+        return toString();
+    }
+
+    @Override
+    public String toString() {
+        String team = assignedTeamId.isEmpty() ? "-" : assignedTeamId;
+        return String.format("%s | %s x%d | %s | %s | score=%d [%s] | %s | team=%s",
+                incidentId, animal.getType(), animal.getCount(), condition, location,
+                priorityScore, priority, status, team);
+    }
 }
