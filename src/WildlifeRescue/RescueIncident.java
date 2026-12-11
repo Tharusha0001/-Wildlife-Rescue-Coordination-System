@@ -45,7 +45,6 @@ public class RescueIncident implements Reportable, Comparable<RescueIncident> {
     public IncidentStatus getStatus() { return status; }
     public String getAssignedTeamId() { return assignedTeamId; }
 
-    // ----- setters -----
     public void setPriorityScore(int score) throws InvalidInputEx {
         if (score < 0) {
             throw new InvalidInputEx("Invalid priority score: " + score);
