@@ -121,5 +121,89 @@ public class FileHandler {
         incident.setAssignedTeamId(c[11].trim());
         return incident;
     }
+
+    //Save
+
+    public void saveIncidents(List<RescueIncident> incidents) throws DataFileEx {
+        new File(DATA_DIR).mkdirs();
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(INCIDENT_FILE))) {
+            writer.write(INCIDENT_HEADER);
+            writer.newLine();
+            for (RescueIncident i : incidents) {
+                String[] columns = {
+                        i.getIncidentId(),
+                        i.getAnimal().getType().getName(),
+                        String.valueOf(i.getAnimal().getCount()),
+                        i.getCondition().getName(),
+                        i.getLocation(),
+                        String.valueOf(i.isImmediateDanger()),
+                        String.join(";", i.getSpecialRequirements()),
+                        i.getReporterContact(),
+                        String.valueOf(i.getPriorityScore()),
+                        i.getPriority().getName(),
+                        i.getStatus().getName(),
+                        i.getAssignedTeamId()};
+                writer.write(String.join(",", columns));
+                writer.newLine();
+            }
+        } catch (IOException e) {
+            throw new DataFileEx("Cannot write " + INCIDENT_FILE + ": " + e.getMessage());
+        }
+    }
+
+    public void saveTeams(List<RescueTeam> teams) throws DataFileEx {
+        new File(DATA_DIR).mkdirs();
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(TEAM_FILE))) {
+            writer.write(TEAM_HEADER);
+            writer.newLine();
+            for (RescueTeam t : teams) {
+                List<String> categoryNames = new ArrayList<>();
+                for (AnimalType a : t.getCategories()) {
+                    categoryNames.add(a.getName());
+                }
+                List<String> equipmentNames = new ArrayList<>();
+                for (Equipment e : t.getEquipment()) {
+                    equipmentNames.add(e.getName());
+                }
+                String[] columns = {
+                        t.getTeamId(),
+                        String.join(";", t.getMembers()),
+                        String.join(";", categoryNames),
+                        String.join(";", t.getSkills()),
+                        String.join(";", equipmentNames),
+                        t.getStatus().getName(),
+                        String.valueOf(t.getMaxIncidents()),
+                        String.valueOf(t.getCurrentLoad())};
+                writer.write(String.join(",", columns));
+                writer.newLine();
+            }
+        } catch (IOException e) {
+            throw new DataFileEx("Cannot write " + TEAM_FILE + ": " + e.getMessage());
+        }
+    }
+
+    public String writeReport(List<RescueIncident> completed, List<RescueIncident> pending)
+            throws DataFileEx {
+        new File(DATA_DIR).mkdirs();
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(REPORT_FILE))) {
+            writer.write("RESCUE REPORT - " + new Date());
+            writer.newLine();
+            writer.write("=== COMPLETED (" + completed.size() + ") ===");
+            writer.newLine();
+            for (RescueIncident i : completed) {
+                writer.write(i.toReportLine());
+                writer.newLine();
+            }
+            writer.write("=== PENDING / IN PROGRESS (" + pending.size() + ") ===");
+            writer.newLine();
+            for (RescueIncident i : pending) {
+                writer.write(i.toReportLine());
+                writer.newLine();
+            }
+        } catch (IOException e) {
+            throw new DataFileEx("Cannot write report: " + e.getMessage());
+        }
+        return REPORT_FILE;
+    }
 }
 
