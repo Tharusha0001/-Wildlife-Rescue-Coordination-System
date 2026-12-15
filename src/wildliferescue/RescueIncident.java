@@ -1,4 +1,4 @@
-package WildlifeRescue;
+package wildliferescue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,12 +18,12 @@ public class RescueIncident implements Reportable, Comparable<RescueIncident> {
 
     public RescueIncident(String incidentId, Animal animal, Condition condition, String location,
                           boolean immediateDanger, List<String> specialRequirements,
-                          String reporterContact) throws InvalidInputEx {
+                          String reporterContact) throws InvalidInputException {
         if (location == null || location.trim().isEmpty()) {
-            throw new InvalidInputEx("Location is missing.");
+            throw new InvalidInputException("Location is missing.");
         }
         if (reporterContact == null || reporterContact.trim().isEmpty()) {
-            throw new InvalidInputEx("Reporter contact details are missing.");
+            throw new InvalidInputException("Reporter contact details are missing.");
         }
         this.incidentId = incidentId;
         this.animal = animal;
@@ -45,9 +45,9 @@ public class RescueIncident implements Reportable, Comparable<RescueIncident> {
     public IncidentStatus getStatus() { return status; }
     public String getAssignedTeamId() { return assignedTeamId; }
 
-    public void setPriorityScore(int score) throws InvalidInputEx {
+    public void setPriorityScore(int score) throws InvalidInputException {
         if (score < 0) {
-            throw new InvalidInputEx("Invalid priority score: " + score);
+            throw new InvalidInputException("Invalid priority score: " + score);
         }
         this.priorityScore = score;
     }

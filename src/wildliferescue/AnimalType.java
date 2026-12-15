@@ -1,4 +1,4 @@
-package WildlifeRescue;
+package wildliferescue;
 
 public class AnimalType extends Label {
     public static final AnimalType BIRD = new AnimalType("BIRD", 0);
@@ -10,10 +10,10 @@ public class AnimalType extends Label {
         super(name, rank);
     }
 
-    public static AnimalType parse(String text) throws InvalidInputEx {
+    public static AnimalType parse(String text) throws InvalidInputException {
         AnimalType result = (AnimalType) find(ALL, text);
         if (result == null) {
-            throw new InvalidInputEx("Invalid animal type: " + text);
+            throw new InvalidInputException("Invalid animal type: " + text);
         }
         return result;
     }

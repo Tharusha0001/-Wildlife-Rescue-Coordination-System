@@ -1,4 +1,4 @@
-package WildlifeRescue;
+package wildliferescue;
 
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -36,7 +36,7 @@ public class FileHandler {
 
     //Load
 
-    public List<RescueTeam> loadTeams() throws DataFileEx {
+    public List<RescueTeam> loadTeams() throws DataFileException {
         List<RescueTeam> teams = new ArrayList<>();
         File file = new File(TEAM_FILE);
         if (!file.exists()) {
@@ -52,22 +52,22 @@ public class FileHandler {
                 }
                 try {
                     teams.add(parseTeam(line));
-                } catch (RescueEx e) {
+                } catch (RescueException e) {
                     System.out.println("Skipping teams.csv line " + lineNumber + ": " + e.getMessage());
                 } catch (NumberFormatException e) {
                     System.out.println("Skipping teams.csv line " + lineNumber + ": invalid number");
                 }
             }
         } catch (IOException e) {
-            throw new DataFileEx("Cannot read " + TEAM_FILE + ": " + e.getMessage());
+            throw new DataFileException("Cannot read " + TEAM_FILE + ": " + e.getMessage());
         }
         return teams;
     }
 
-    private RescueTeam parseTeam(String line) throws RescueEx{
+    private RescueTeam parseTeam(String line) throws RescueException {
         String[] c = line.split(",", -1);
         if (c.length != 8) {
-            throw new DataFileEx("Expected 8 columns but found " + c.length);
+            throw new DataFileException("Expected 8 columns but found " + c.length);
         }
         List<AnimalType> categories = new ArrayList<>();
         for (String s : split(c[2])) {
@@ -78,7 +78,7 @@ public class FileHandler {
                 Integer.parseInt(c[6].trim()), Integer.parseInt(c[7].trim()));
     }
 
-    public List<RescueIncident> loadIncidents() throws DataFileEx {
+    public List<RescueIncident> loadIncidents() throws DataFileException {
         List<RescueIncident> incidents = new ArrayList<>();
         File file = new File(INCIDENT_FILE);
         if (!file.exists()) {
@@ -94,22 +94,22 @@ public class FileHandler {
                 }
                 try {
                     incidents.add(parseIncident(line));
-                } catch (RescueEx e) {
+                } catch (RescueException e) {
                     System.out.println("Skipping incidents.csv line " + lineNumber + ": " + e.getMessage());
                 } catch (NumberFormatException e) {
                     System.out.println("Skipping incidents.csv line " + lineNumber + ": invalid number");
                 }
             }
         } catch (IOException e) {
-            throw new DataFileEx("Cannot read " + INCIDENT_FILE + ": " + e.getMessage());
+            throw new DataFileException("Cannot read " + INCIDENT_FILE + ": " + e.getMessage());
         }
         return incidents;
     }
 
-    private RescueIncident parseIncident(String line) throws RescueEx {
+    private RescueIncident parseIncident(String line) throws RescueException {
         String[] c = line.split(",", -1);
         if (c.length != 12) {
-            throw new DataFileEx("Expected 12 columns but found " + c.length);
+            throw new DataFileException("Expected 12 columns but found " + c.length);
         }
         Animal animal = Animal.create(c[1], Integer.parseInt(c[2].trim()));
         RescueIncident incident = new RescueIncident(c[0].trim().toUpperCase(), animal,
@@ -124,7 +124,7 @@ public class FileHandler {
 
     //Save
 
-    public void saveIncidents(List<RescueIncident> incidents) throws DataFileEx {
+    public void saveIncidents(List<RescueIncident> incidents) throws DataFileException {
         new File(DATA_DIR).mkdirs();
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(INCIDENT_FILE))) {
             writer.write(INCIDENT_HEADER);
@@ -147,11 +147,11 @@ public class FileHandler {
                 writer.newLine();
             }
         } catch (IOException e) {
-            throw new DataFileEx("Cannot write " + INCIDENT_FILE + ": " + e.getMessage());
+            throw new DataFileException("Cannot write " + INCIDENT_FILE + ": " + e.getMessage());
         }
     }
 
-    public void saveTeams(List<RescueTeam> teams) throws DataFileEx {
+    public void saveTeams(List<RescueTeam> teams) throws DataFileException {
         new File(DATA_DIR).mkdirs();
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(TEAM_FILE))) {
             writer.write(TEAM_HEADER);
@@ -178,12 +178,12 @@ public class FileHandler {
                 writer.newLine();
             }
         } catch (IOException e) {
-            throw new DataFileEx("Cannot write " + TEAM_FILE + ": " + e.getMessage());
+            throw new DataFileException("Cannot write " + TEAM_FILE + ": " + e.getMessage());
         }
     }
 
     public String writeReport(List<RescueIncident> completed, List<RescueIncident> pending)
-            throws DataFileEx {
+            throws DataFileException {
         new File(DATA_DIR).mkdirs();
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(REPORT_FILE))) {
             writer.write("RESCUE REPORT - " + new Date());
@@ -201,7 +201,7 @@ public class FileHandler {
                 writer.newLine();
             }
         } catch (IOException e) {
-            throw new DataFileEx("Cannot write report: " + e.getMessage());
+            throw new DataFileException("Cannot write report: " + e.getMessage());
         }
         return REPORT_FILE;
     }

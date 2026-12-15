@@ -1,4 +1,4 @@
-package WildlifeRescue;
+package wildliferescue;
 
 public class IncidentStatus extends Label {
     public static final IncidentStatus REPORTED = new IncidentStatus("REPORTED", 0);
@@ -14,10 +14,20 @@ public class IncidentStatus extends Label {
         super(name, rank);
     }
 
-    public static IncidentStatus parse(String text) throws InvalidInputEx {
+    public boolean canMoveTo(IncidentStatus next) {
+        if (this == ASSIGNED) {
+            return next == IN_PROGRESS || next == COMPLETED;
+        }
+        return this == IN_PROGRESS && next == COMPLETED;
+    }
+
+    public boolean isWaitingForTeam() {
+        return this == REPORTED || this == PENDING_ASSIGNMENT;
+    }
+    public static IncidentStatus parse(String text) throws InvalidInputException {
         IncidentStatus result = (IncidentStatus) find(ALL, text);
         if (result == null) {
-            throw new InvalidInputEx("Invalid status: " + text);
+            throw new InvalidInputException("Invalid status: " + text);
         }
         return result;
     }

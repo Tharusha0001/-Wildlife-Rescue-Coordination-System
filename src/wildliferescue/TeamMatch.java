@@ -1,4 +1,4 @@
-package WildlifeRescue;
+package wildliferescue;
 
 import java.util.ArrayList;
 import java.util.Collections;

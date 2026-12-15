@@ -1,4 +1,4 @@
-package WildlifeRescue;
+package wildliferescue;
 
 public class Equipment {
     private final String name;

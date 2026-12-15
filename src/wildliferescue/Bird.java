@@ -1,7 +1,7 @@
-package WildlifeRescue;
+package wildliferescue;
 
 public class Bird extends Animal {
-    public Bird(int count) throws InvalidInputEx {
+    public Bird(int count) throws InvalidInputException {
         super(AnimalType.BIRD, count);
     }
 

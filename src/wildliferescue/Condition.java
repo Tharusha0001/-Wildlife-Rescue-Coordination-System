@@ -1,4 +1,4 @@
-package WildlifeRescue;
+package wildliferescue;
 
 public class Condition extends Label {
     public static final Condition INJURED = new Condition("INJURED", 0);
@@ -12,10 +12,10 @@ public class Condition extends Label {
         super(name, rank);
     }
 
-    public static Condition parse(String text) throws InvalidInputEx {
+    public static Condition parse(String text) throws InvalidInputException {
         Condition result = (Condition) find(ALL, text);
         if (result == null) {
-            throw new InvalidInputEx("Invalid condition: " + text);
+            throw new InvalidInputException("Invalid condition: " + text);
         }
         return result;
     }

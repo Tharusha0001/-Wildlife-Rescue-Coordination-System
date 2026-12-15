@@ -1,11 +1,11 @@
-package WildlifeRescue;
+package wildliferescue;
 public abstract class Animal {
     private final AnimalType type;
     private final int count;
 
-    protected Animal(AnimalType type, int count) throws InvalidInputEx {
+    protected Animal(AnimalType type, int count) throws InvalidInputException {
         if (count <= 0) {
-            throw new InvalidInputEx("Number of animals must be at least 1.");
+            throw new InvalidInputException("Number of animals must be at least 1.");
         }
         this.type = type;
         this.count = count;
@@ -21,7 +21,7 @@ public abstract class Animal {
         return count;
     }
 
-    public static Animal create(String typeText, int count) throws InvalidInputEx {
+    public static Animal create(String typeText, int count) throws InvalidInputException {
         AnimalType t = AnimalType.parse(typeText);
         if (t == AnimalType.BIRD) {
             return new Bird(count);

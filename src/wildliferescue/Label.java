@@ -1,4 +1,4 @@
-package WildlifeRescue;
+package wildliferescue;
 public abstract class Label {
     private final String name;
     private final int rank;

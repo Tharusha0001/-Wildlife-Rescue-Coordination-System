@@ -1,4 +1,4 @@
-package WildlifeRescue;
+package wildliferescue;
 
 public class PriorityLevel extends Label {
     public static final PriorityLevel CRITICAL = new PriorityLevel("CRITICAL", 0);
@@ -12,10 +12,10 @@ public class PriorityLevel extends Label {
         super(name, rank);
     }
 
-    public static PriorityLevel parse(String text) throws InvalidInputEx {
+    public static PriorityLevel parse(String text) throws InvalidInputException {
         PriorityLevel result = (PriorityLevel) find(ALL, text);
         if (result == null) {
-            throw new InvalidInputEx("Invalid priority: " + text);
+            throw new InvalidInputException("Invalid priority: " + text);
         }
         return result;
     }

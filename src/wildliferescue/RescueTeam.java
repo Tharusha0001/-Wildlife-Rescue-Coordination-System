@@ -1,4 +1,4 @@
-package WildlifeRescue;
+package wildliferescue;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,18 +15,18 @@ public class RescueTeam implements Reportable, Comparable<RescueTeam> {
 
     public RescueTeam(String teamId, List<String> members, List<AnimalType> categories,
                       List<String> skills, List<String> equipmentNames, TeamStatus status,
-                      int maxIncidents, int currentLoad) throws InvalidInputEx {
+                      int maxIncidents, int currentLoad) throws InvalidInputException {
         if (teamId == null || teamId.trim().isEmpty()) {
-            throw new InvalidInputEx("Team ID is missing.");
+            throw new InvalidInputException("Team ID is missing.");
         }
         if (members.isEmpty()) {
-            throw new InvalidInputEx("Team " + teamId + " must have at least one member.");
+            throw new InvalidInputException("Team " + teamId + " must have at least one member.");
         }
         if (categories.isEmpty()) {
-            throw new InvalidInputEx("Team " + teamId + " must handle at least one animal category.");
+            throw new InvalidInputException("Team " + teamId + " must handle at least one animal category.");
         }
         if (maxIncidents < 1 || currentLoad < 0 || currentLoad > maxIncidents) {
-            throw new InvalidInputEx("Invalid workload values for team " + teamId);
+            throw new InvalidInputException("Invalid workload values for team " + teamId);
         }
         this.teamId = teamId;
         this.members = new ArrayList<>(members);
@@ -72,9 +72,9 @@ public class RescueTeam implements Reportable, Comparable<RescueTeam> {
         return true;
     }
 
-    public void assign() throws TeamAssignmentEx {
+    public void assign() throws TeamAssignmentException {
         if (!isAvailable()) {
-            throw new TeamAssignmentEx("Team " + teamId + " is not available.");
+            throw new TeamAssignmentException("Team " + teamId + " is not available.");
         }
         currentLoad++;
         if (currentLoad >= maxIncidents) {

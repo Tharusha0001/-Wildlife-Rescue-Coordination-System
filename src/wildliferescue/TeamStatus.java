@@ -1,4 +1,4 @@
-package WildlifeRescue;
+package wildliferescue;
 
 public class TeamStatus extends Label {
     public static final TeamStatus AVAILABLE = new TeamStatus("AVAILABLE", 0);
@@ -11,10 +11,10 @@ public class TeamStatus extends Label {
         super(name, rank);
     }
 
-    public static TeamStatus parse(String text) throws InvalidInputEx {
+    public static TeamStatus parse(String text) throws InvalidInputException {
         TeamStatus result = (TeamStatus) find(ALL, text);
         if (result == null) {
-            throw new InvalidInputEx("Invalid team status: " + text);
+            throw new InvalidInputException("Invalid team status: " + text);
         }
         return result;
     }
