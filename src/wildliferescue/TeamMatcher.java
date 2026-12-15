@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-public class TeamMatch {
+public class TeamMatcher {
 
     public List<RescueTeam> findSuitable(RescueIncident incident, List<RescueTeam> teams) {
         List<RescueTeam> result = new ArrayList<>();

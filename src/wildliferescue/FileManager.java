@@ -10,16 +10,32 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
-public class FileHandler {
+public class FileManager {
     private static final String DATA_DIR = "data";
-    private static final String INCIDENT_FILE = DATA_DIR + "/incidents.csv";
-    private static final String TEAM_FILE = DATA_DIR + "/teams.csv";
-    private static final String REPORT_FILE = DATA_DIR + "/rescue_report.txt";
+    private static final String incidentFile = DATA_DIR + "/incidents.csv";
+    private static final String  = DATA_DIR + "/teams.csv";
+    private static final String reportFile = DATA_DIR + "/rescue_report.txt";
 
     private static final String INCIDENT_HEADER =
             "incidentId,animalType,count,condition,location,danger,requirements,reporter,score,priority,status,teamId";
     private static final String TEAM_HEADER =
             "teamId,members,categories,skills,equipment,status,maxIncidents,currentLoad";
+
+    public FileManager() {
+        this("data");
+    }
+
+    public FileManager(String dataDir) {
+        this.dataDir = dataDir;
+        this.incidentFile = dataDir + "/incidents.csv";
+        this.teamFile = dataDir + "/teams.csv";
+        this.reportFile = dataDir + "/rescue_report.txt";
+        this.incomingFile = dataDir + "/incoming_reports.csv";
+    }
+
+    public String getDataDir() {
+        return dataDir;
+    }
 
     public static List<String> split(String text) {
         List<String> result = new ArrayList<>();
@@ -38,7 +54,7 @@ public class FileHandler {
 
     public List<RescueTeam> loadTeams() throws DataFileException {
         List<RescueTeam> teams = new ArrayList<>();
-        File file = new File(TEAM_FILE);
+        File file = new File();
         if (!file.exists()) {
             return teams;                       // no file yet = no teams
         }
@@ -59,9 +75,15 @@ public class FileHandler {
                 }
             }
         } catch (IOException e) {
-            throw new DataFileException("Cannot read " + TEAM_FILE + ": " + e.getMessage());
+            throw new DataFileException("Cannot read " +  + ": " + e.getMessage());
         }
         return teams;
+    }
+
+    private void skipLine(String fileName, int lineNumber, String reason) {
+        String message = "Skipping " + fileName + " line " + lineNumber + ": " + reason;
+        System.out.println(message);
+        AppLogger.warning(message);
     }
 
     private RescueTeam parseTeam(String line) throws RescueException {
@@ -80,7 +102,7 @@ public class FileHandler {
 
     public List<RescueIncident> loadIncidents() throws DataFileException {
         List<RescueIncident> incidents = new ArrayList<>();
-        File file = new File(INCIDENT_FILE);
+        File file = new File(incidentFile);
         if (!file.exists()) {
             return incidents;
         }
@@ -101,7 +123,7 @@ public class FileHandler {
                 }
             }
         } catch (IOException e) {
-            throw new DataFileException("Cannot read " + INCIDENT_FILE + ": " + e.getMessage());
+            throw new DataFileException("Cannot read " + incidentFile + ": " + e.getMessage());
         }
         return incidents;
     }
@@ -125,8 +147,8 @@ public class FileHandler {
     //Save
 
     public void saveIncidents(List<RescueIncident> incidents) throws DataFileException {
-        new File(DATA_DIR).mkdirs();
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(INCIDENT_FILE))) {
+        new File(dataDir).mkdirs();
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(incidentFile))) {
             writer.write(INCIDENT_HEADER);
             writer.newLine();
             for (RescueIncident i : incidents) {
@@ -147,13 +169,13 @@ public class FileHandler {
                 writer.newLine();
             }
         } catch (IOException e) {
-            throw new DataFileException("Cannot write " + INCIDENT_FILE + ": " + e.getMessage());
+            throw new DataFileException("Cannot write " + incidentFile + ": " + e.getMessage());
         }
     }
 
     public void saveTeams(List<RescueTeam> teams) throws DataFileException {
-        new File(DATA_DIR).mkdirs();
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(TEAM_FILE))) {
+        new File(dataDir).mkdirs();
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter())) {
             writer.write(TEAM_HEADER);
             writer.newLine();
             for (RescueTeam t : teams) {
@@ -178,14 +200,14 @@ public class FileHandler {
                 writer.newLine();
             }
         } catch (IOException e) {
-            throw new DataFileException("Cannot write " + TEAM_FILE + ": " + e.getMessage());
+            throw new DataFileException("Cannot write " +  + ": " + e.getMessage());
         }
     }
 
     public String writeReport(List<RescueIncident> completed, List<RescueIncident> pending)
             throws DataFileException {
-        new File(DATA_DIR).mkdirs();
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(REPORT_FILE))) {
+        new File(dataDir).mkdirs();
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(reportFile))) {
             writer.write("RESCUE REPORT - " + new Date());
             writer.newLine();
             writer.write("=== COMPLETED (" + completed.size() + ") ===");
@@ -203,7 +225,7 @@ public class FileHandler {
         } catch (IOException e) {
             throw new DataFileException("Cannot write report: " + e.getMessage());
         }
-        return REPORT_FILE;
+        return reportFile;
     }
 }
 
