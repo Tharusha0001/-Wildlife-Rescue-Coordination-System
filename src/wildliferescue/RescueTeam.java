@@ -43,7 +43,7 @@ public class RescueTeam implements Reportable, Comparable<RescueTeam> {
         this.maxIncidents = maxIncidents;
         this.currentLoad = currentLoad;
     }
-    public boolean isAvailable() {
+    public synchronized boolean isAvailable() {
         return status == TeamStatus.AVAILABLE && currentLoad < maxIncidents;
     }
 
@@ -61,17 +61,34 @@ public class RescueTeam implements Reportable, Comparable<RescueTeam> {
         return false;
     }
 
+
     public boolean meetsRequirements(List<String> requirements) {
+        return missingRequirements(requirements).isEmpty();
+    }
+
+
+    public List<String> missingRequirements(List<String> requirements) {
+        List<String> missing = new ArrayList<>();
         for (String r : requirements) {
             String wanted = r.trim().toLowerCase();
             if (!hasEquipment(wanted) && !skills.contains(wanted)) {
-                return false;
+                missing.add(wanted);
             }
         }
-        return true;
+        return missing;
     }
 
-    public void assign() throws TeamAssignmentException {
+    public synchronized void setStatus(TeamStatus newStatus) throws InvalidInputException {
+        if (newStatus == TeamStatus.ASSIGNED) {
+            throw new InvalidInputException("ASSIGNED is set automatically when a team is assigned to incidents.");
+        }
+        if (newStatus == TeamStatus.AVAILABLE && currentLoad >= maxIncidents) {
+            throw new InvalidInputException("Team " + teamId + " is at full workload and cannot be set to AVAILABLE.");
+        }
+        this.status = newStatus;
+    }
+
+    public synchronized void assign() throws TeamAssignmentException {
         if (!isAvailable()) {
             throw new TeamAssignmentException("Team " + teamId + " is not available.");
         }
@@ -81,7 +98,7 @@ public class RescueTeam implements Reportable, Comparable<RescueTeam> {
         }
     }
 
-    public void release() {
+    public synchronized void release() {
         if (currentLoad > 0) {
             currentLoad--;
         }
