@@ -71,7 +71,9 @@ public class RescueIncident implements Reportable, Comparable<RescueIncident> {
 
     @Override
     public String toReportLine() {
-        return toString();
+        String team = assignedTeamId.isEmpty() ? "no team" : "team " + assignedTeamId;
+        return String.format("%-9s %-8s %-7s x%d  %-9s at %s  (%s)",
+                incidentId, priority, animal.getType(), animal.getCount(), condition, location, team);
     }
 
     @Override

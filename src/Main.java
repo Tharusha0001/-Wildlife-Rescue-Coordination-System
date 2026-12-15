@@ -252,5 +252,65 @@ public class Main {
                     + suggestion);
         }
     }
+// Rescue Team
 
+    private void rescueTeamMenu() {
+        String teamId = input.readText("Enter your team ID: ");
+        RescueTeam team = manager.findTeam(teamId);
+        if (team == null) {
+            System.out.println("No team found with ID " + teamId);
+            return;
+        }
+        while (true) {
+            System.out.println("\n--- RESCUE TEAM " + team.getTeamId() + " (" + team.getStatus() + ", load "
+                    + team.getCurrentLoad() + "/" + team.getMaxIncidents() + ") ---");
+            System.out.println("1. View my incidents");
+            System.out.println("2. View one incident");
+            System.out.println("3. Update incident status");
+            System.out.println("4. Update team availability");
+            System.out.println("0. Back");
+            int choice = input.readInt("Choose an option: ", 0, 4);
+            switch (choice) {
+                case 1 -> printIncidents(manager.getIncidentsForTeam(team.getTeamId()));
+                case 2 -> viewIncident();
+                case 3 -> updateIncidentStatus(team.getTeamId());
+                case 4 -> updateTeamAvailability(team.getTeamId());
+                default -> {
+                    return;
+                }
+            }
+        }
+    }
+
+    private void updateTeamAvailability(String teamId) {
+        String status = input.readChoice("New availability", "AVAILABLE", "UNAVAILABLE");
+        try {
+            manager.updateTeamAvailability(teamId, status);
+            System.out.println("Team " + teamId + " is now " + status + ".");
+        } catch (RescueException e) {
+            System.out.println("Could not update availability: " + e.getMessage());
+        }
+    }
+
+    //output helpers
+
+    private void printIncidents(List<RescueIncident> list) {
+        if (list.isEmpty()) {
+            System.out.println("No incidents to show.");
+            return;
+        }
+        for (RescueIncident i : list) {
+            System.out.println("  " + i);
+        }
+    }
+
+    private void printTeams(List<RescueTeam> list) {
+        if (list.isEmpty()) {
+            System.out.println("No teams to show.");
+            return;
+        }
+        for (RescueTeam t : list) {
+            System.out.println("  " + t);
+        }
+    }
 }

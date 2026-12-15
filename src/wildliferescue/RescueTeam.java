@@ -61,7 +61,6 @@ public class RescueTeam implements Reportable, Comparable<RescueTeam> {
         return false;
     }
 
-    /** True if every special requirement is covered by equipment or a skill. */
     public boolean meetsRequirements(List<String> requirements) {
         for (String r : requirements) {
             String wanted = r.trim().toLowerCase();
@@ -108,7 +107,8 @@ public class RescueTeam implements Reportable, Comparable<RescueTeam> {
 
     @Override
     public String toReportLine() {
-        return toString();
+        return String.format("%-5s %-11s load %d/%d  animals %s  members %d",
+                teamId, status, currentLoad, maxIncidents, categories, members.size());
     }
 
     @Override
