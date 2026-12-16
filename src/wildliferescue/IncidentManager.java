@@ -1,273 +1,361 @@
 package wildliferescue;
 
-import java.io.BufferedReader;
-import java.io.BufferedWriter;
-import java.io.File;
-import java.io.FileReader;
-import java.io.FileWriter;
-import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Date;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
-/** Reads and writes all CSV files and the rescue report. */
-public class FileManager {
-    private final String dataDir;
-    private final String incidentFile;
-    private final String teamFile;
-    private final String reportFile;
-    private final String incomingFile;
-    private static final String INCOMING_HEADER =
-            "animalType,count,condition,location,danger,requirements,reporter";
 
-    private static final String INCIDENT_HEADER =
-            "incidentId,animalType,count,condition,location,danger,requirements,reporter,score,priority,status,teamId";
-    private static final String TEAM_HEADER =
-            "teamId,members,categories,skills,equipment,status,maxIncidents,currentLoad";
+public class IncidentManager {
+    private final List<RescueIncident> incidents = new ArrayList<>();
+    private final List<RescueTeam> teams = new ArrayList<>();
+    private final FileManager fileManager;
+    private final PriorityCalculator priorityCalculator = new PriorityCalculator();
+    private final TeamMatcher teamMatcher = new TeamMatcher();
+    private final AtomicInteger nextIncidentNumber = new AtomicInteger(1);
 
-    public FileManager() {
-        this("data");
+    /** Uses the default "data" folder. */
+    public IncidentManager() {
+        this(new FileManager());
     }
 
-    public FileManager(String dataDir) {
-        this.dataDir = dataDir;
-        this.incidentFile = dataDir + "/incidents.csv";
-        this.teamFile = dataDir + "/teams.csv";
-        this.reportFile = dataDir + "/rescue_report.txt";
-        this.incomingFile = dataDir + "/incoming_reports.csv";
+    /** Uses the given FileManager (the JUnit tests pass one with a temporary folder). */
+    public IncidentManager(FileManager fileManager) {
+        this.fileManager = fileManager;
+        AppLogger.setLogFile(fileManager.getDataDir() + "/system.log");
     }
 
-    public String getDataDir() {
-        return dataDir;
-    }
+    // start-up
 
-    public static List<String> split(String text) {
-        List<String> result = new ArrayList<>();
-        if (text == null || text.trim().isEmpty()) {
-            return result;
+    /** Loads teams and incidents from the CSV files. Duplicate IDs are skipped. */
+    public synchronized void loadData() throws DataFileException {
+        for (RescueTeam team : fileManager.loadTeams()) {
+            try {
+                addTeam(team);
+            } catch (DuplicateDataException e) {
+                System.out.println("Skipping team: " + e.getMessage());
+                AppLogger.warning("Skipping team: " + e.getMessage());
+            }
         }
-        for (String part : text.split(";")) {
-            if (!part.trim().isEmpty()) {
-                result.add(part.trim());
+        for (RescueIncident incident : fileManager.loadIncidents()) {
+            try {
+                addIncident(incident);
+            } catch (DuplicateDataException e) {
+                System.out.println("Skipping incident: " + e.getMessage());
+                AppLogger.warning("Skipping incident: " + e.getMessage());
+            }
+        }
+        AppLogger.info("Loaded " + incidents.size() + " incidents and " + teams.size() + " teams");
+    }
+
+    // Report Incident
+
+    public RescueIncident reportIncident(String animalType, int count, String condition,
+                                         String location, boolean immediateDanger,
+                                         List<String> requirements, String reporterContact)
+            throws RescueException {
+        RescueIncident incident;
+        try {
+            Animal animal = Animal.create(animalType, count);
+            Condition parsedCondition = Condition.parse(condition);
+            if (location == null || location.trim().isEmpty()) {
+                throw new InvalidInputException("Location is missing.");     // checked before an ID is used
+            }
+            if (reporterContact == null || reporterContact.trim().isEmpty()) {
+                throw new InvalidInputException("Reporter contact details are missing.");
+            }
+            incident = new RescueIncident(generateIncidentId(), animal, parsedCondition,
+                    location, immediateDanger, requirements, reporterContact);
+        } catch (RescueException e) {
+            throw logged(e);
+        }
+
+        assessIncidentPriority(incident);                       // <<include>>
+
+        synchronized (this) {                                   // critical section
+            addIncident(incident);
+            fileManager.saveIncidents(incidents);
+        }
+        AppLogger.info("Reported " + incident.getIncidentId() + " (" + incident.getPriority() + ")");
+        return incident;
+    }
+
+    //Assess Incident Priority
+
+    /** Assess Incident Priority use case (included by Report Incident). */
+    public void assessIncidentPriority(RescueIncident incident) throws InvalidInputException {
+        priorityCalculator.assess(incident);
+    }
+
+    // View Incident
+
+    /** View Incident use case: returns one incident by its ID. */
+    public synchronized RescueIncident viewIncident(String incidentId) throws InvalidInputException {
+        RescueIncident incident = findIncident(incidentId);
+        if (incident == null) {
+            throw new InvalidInputException("No incident found with ID " + incidentId);
+        }
+        return incident;
+    }
+
+    /** All incidents, Critical first (uses RescueIncident.compareTo). */
+    public synchronized List<RescueIncident> getIncidentsByPriority() {
+        List<RescueIncident> sorted = new ArrayList<>(incidents);
+        Collections.sort(sorted);
+        return sorted;
+    }
+
+    /** Incidents assigned to one rescue team. */
+    public synchronized List<RescueIncident> getIncidentsForTeam(String teamId) {
+        List<RescueIncident> result = new ArrayList<>();
+        for (RescueIncident i : getIncidentsByPriority()) {
+            if (i.getAssignedTeamId().equalsIgnoreCase(teamId)) {
+                result.add(i);
             }
         }
         return result;
     }
 
-    //Load
-
-    public List<RescueTeam> loadTeams() throws DataFileException {
-        List<RescueTeam> teams = new ArrayList<>();
-        File file = new File(teamFile);
-        if (!file.exists()) {
-            return teams;                       // no file yet = no teams
-        }
-        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-            String line;
-            int lineNumber = 0;
-            while ((line = reader.readLine()) != null) {
-                lineNumber++;
-                if (lineNumber == 1 || line.trim().isEmpty()) {
-                    continue;                   // skip header and blank lines
-                }
-                try {
-                    teams.add(parseTeam(line));
-                } catch (RescueException e) {
-                    skipLine("teams.csv", lineNumber, e.getMessage());
-                } catch (NumberFormatException e) {
-                    skipLine("teams.csv", lineNumber, "invalid number");
-                }
+    /** Incidents still waiting for a team (REPORTED or PENDING_ASSIGNMENT), Critical first. */
+    public synchronized List<RescueIncident> getUnassignedIncidents() {
+        List<RescueIncident> result = new ArrayList<>();
+        for (RescueIncident i : getIncidentsByPriority()) {
+            if (i.getStatus().isWaitingForTeam()) {
+                result.add(i);
             }
-        } catch (IOException e) {
-            throw new DataFileException("Cannot read " + teamFile + ": " + e.getMessage());
         }
-        return teams;
+        return result;
     }
 
-    private void skipLine(String fileName, int lineNumber, String reason) {
-        String message = "Skipping " + fileName + " line " + lineNumber + ": " + reason;
-        System.out.println(message);
-        AppLogger.warning(message);
+    public synchronized List<RescueIncident> getAllIncidents() {
+        return new ArrayList<>(incidents);
     }
 
-    private RescueTeam parseTeam(String line) throws RescueException{
-        String[] c = line.split(",", -1);
-        if (c.length != 8) {
-            throw new DataFileException("Expected 8 columns but found " + c.length);
+    public synchronized List<RescueTeam> getAllTeams() {
+        return new ArrayList<>(teams);
+    }
+
+    // Register Rescue Team
+
+    /** Register Rescue Team use case. A new team starts AVAILABLE with no workload. */
+    public synchronized RescueTeam registerRescueTeam(String teamId, List<String> members,
+                                                      List<String> categoryNames, List<String> skills,
+                                                      List<String> equipment, int maxIncidents)
+            throws RescueException {
+        String id = teamId.trim().toUpperCase();
+        if (!id.matches("[A-Z0-9-]+")) {
+            throw logged(new InvalidInputException(
+                    "Invalid team ID '" + teamId + "'. Use letters, numbers and '-' only."));
         }
         List<AnimalType> categories = new ArrayList<>();
-        for (String s : split(c[2])) {
-            categories.add(AnimalType.parse(s));
+        for (String name : categoryNames) {
+            categories.add(AnimalType.parse(name));
         }
-        return new RescueTeam(c[0].trim().toUpperCase(), split(c[1]), categories,
-                split(c[3]), split(c[4]), TeamStatus.parse(c[5]),
-                Integer.parseInt(c[6].trim()), Integer.parseInt(c[7].trim()));
+        RescueTeam team = new RescueTeam(id, members, categories, skills, equipment,
+                TeamStatus.AVAILABLE, maxIncidents, 0);
+        addTeam(team);
+        fileManager.saveTeams(teams);
+        AppLogger.info("Registered team " + id);
+        return team;
     }
 
-    public List<RescueIncident> loadIncidents() throws DataFileException {
-        List<RescueIncident> incidents = new ArrayList<>();
-        File file = new File(incidentFile);
-        if (!file.exists()) {
-            return incidents;
+    // Search Available Teams
+
+    /** Search Available Teams use case: suitable teams for one incident, least busy first. */
+    public synchronized List<RescueTeam> searchAvailableTeams(String incidentId) throws InvalidInputException {
+        return teamMatcher.findSuitable(viewIncident(incidentId), teams);
+    }
+
+    // Assign Rescue Team
+
+    /**
+     * Assign Rescue Team use case. Checks the team really is suitable before assigning,
+     * so an unavailable team or a team without the required equipment is rejected.
+     */
+    public synchronized void assignRescueTeam(String incidentId, String teamId) throws RescueException {
+        RescueIncident incident = viewIncident(incidentId);
+        if (!incident.getStatus().isWaitingForTeam()) {
+            throw logged(new TeamAssignmentException(
+                    "Incident " + incident.getIncidentId() + " is already " + incident.getStatus() + "."));
         }
-        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-            String line;
-            int lineNumber = 0;
-            while ((line = reader.readLine()) != null) {
-                lineNumber++;
-                if (lineNumber == 1 || line.trim().isEmpty()) {
-                    continue;
-                }
-                try {
-                    incidents.add(parseIncident(line));
-                } catch (RescueException e) {
-                    skipLine("incidents.csv", lineNumber, e.getMessage());
-                } catch (NumberFormatException e) {
-                    skipLine("incidents.csv", lineNumber, "invalid number");
-                }
+        RescueTeam team = findTeam(teamId);
+        if (team == null) {
+            throw logged(new InvalidInputException("No team found with ID " + teamId));
+        }
+        if (!team.isAvailable()) {
+            throw logged(new TeamAssignmentException("Team " + team.getTeamId() + " is not available (status "
+                    + team.getStatus() + ", load " + team.getCurrentLoad() + "/" + team.getMaxIncidents() + ")."));
+        }
+        if (!team.canHandle(incident.getAnimal().getType())) {
+            throw logged(new TeamAssignmentException("Team " + team.getTeamId() + " cannot handle "
+                    + incident.getAnimal().getType() + " rescues."));
+        }
+        List<String> missing = team.missingRequirements(incident.getSpecialRequirements());
+        if (!missing.isEmpty()) {
+            throw logged(new TeamAssignmentException("Team " + team.getTeamId()
+                    + " does not have the required equipment/skills: " + missing));
+        }
+
+        team.assign();
+        incident.setAssignedTeamId(team.getTeamId());
+        incident.setStatus(IncidentStatus.ASSIGNED);
+        fileManager.saveIncidents(incidents);
+        fileManager.saveTeams(teams);
+        AppLogger.info("Assigned team " + team.getTeamId() + " to " + incident.getIncidentId());
+    }
+
+    // Set Pending Assignment
+
+    /** Set Pending Assignment use case (<<extend>> of Assign Rescue Team when no team is suitable). */
+    public synchronized void setPendingAssignment(String incidentId) throws RescueException {
+        RescueIncident incident = viewIncident(incidentId);
+        incident.setStatus(IncidentStatus.PENDING_ASSIGNMENT);
+        fileManager.saveIncidents(incidents);
+        AppLogger.info(incident.getIncidentId() + " set to PENDING_ASSIGNMENT (no suitable team)");
+    }
+
+    // Update Incident Status
+
+    /**
+     * Update Incident Status use case. The allowed changes are defined in IncidentStatus.canMoveTo.
+     * When an incident is completed, the team's workload is released.
+     *
+     * @param teamId the rescue team making the change, or null when the coordinator makes it
+     */
+    public synchronized void updateIncidentStatus(String incidentId, String newStatusText, String teamId)
+            throws RescueException {
+        RescueIncident incident = viewIncident(incidentId);
+        IncidentStatus newStatus = IncidentStatus.parse(newStatusText);
+
+        if (teamId != null && !incident.getAssignedTeamId().equalsIgnoreCase(teamId)) {
+            throw logged(new InvalidInputException(
+                    "Incident " + incident.getIncidentId() + " is not assigned to team " + teamId + "."));
+        }
+        if (!incident.getStatus().canMoveTo(newStatus)) {
+            throw logged(new InvalidInputException(
+                    "Cannot change status from " + incident.getStatus() + " to " + newStatus + "."));
+        }
+
+        incident.setStatus(newStatus);
+        if (newStatus == IncidentStatus.COMPLETED) {
+            RescueTeam team = findTeam(incident.getAssignedTeamId());
+            if (team != null) {
+                team.release();
+                fileManager.saveTeams(teams);
             }
-        } catch (IOException e) {
-            throw new DataFileException("Cannot read " + incidentFile + ": " + e.getMessage());
         }
-        return incidents;
+        fileManager.saveIncidents(incidents);
+        AppLogger.info(incident.getIncidentId() + " status changed to " + newStatus);
     }
 
-    private RescueIncident parseIncident(String line) throws RescueException {
-        String[] c = line.split(",", -1);
-        if (c.length != 12) {
-            throw new DataFileException("Expected 12 columns but found " + c.length);
+    //Update Team Availability
+
+    /** Update Team Availability use case (Rescue Team actor). */
+    public synchronized void updateTeamAvailability(String teamId, String newStatusText) throws RescueException {
+        RescueTeam team = findTeam(teamId);
+        if (team == null) {
+            throw logged(new InvalidInputException("No team found with ID " + teamId));
         }
-        Animal animal = Animal.create(c[1], Integer.parseInt(c[2].trim()));
-        RescueIncident incident = new RescueIncident(c[0].trim().toUpperCase(), animal,
-                Condition.parse(c[3]), c[4], Boolean.parseBoolean(c[5].trim()),
-                split(c[6]), c[7]);
-        incident.setPriorityScore(Integer.parseInt(c[8].trim()));
-        incident.setPriority(PriorityLevel.parse(c[9]));
-        incident.setStatus(IncidentStatus.parse(c[10]));
-        incident.setAssignedTeamId(c[11].trim());
-        return incident;
+        team.setStatus(TeamStatus.parse(newStatusText));
+        fileManager.saveTeams(teams);
+        AppLogger.info("Team " + team.getTeamId() + " availability changed to " + team.getStatus());
     }
 
+    // ================================================================ Generate Rescue Report
 
-    public List<String[]> loadIncomingReports() throws DataFileException {
-        List<String[]> rows = new ArrayList<>();
-        File file = new File(incomingFile);
-        if (!file.exists()) {
-            return rows;
-        }
-        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
-            String line;
-            int lineNumber = 0;
-            while ((line = reader.readLine()) != null) {
-                lineNumber++;
-                if (lineNumber == 1 || line.trim().isEmpty()) {
-                    continue;
-                }
-                rows.add(line.split(",", -1));
+    /** Generate Rescue Report use case. Returns the path of the report file. */
+    public synchronized String generateRescueReport() throws DataFileException {
+        List<RescueIncident> completed = new ArrayList<>();
+        List<RescueIncident> notCompleted = new ArrayList<>();
+        for (RescueIncident i : getIncidentsByPriority()) {
+            if (i.getStatus() == IncidentStatus.COMPLETED) {
+                completed.add(i);
+            } else {
+                notCompleted.add(i);
             }
-        } catch (IOException e) {
-            throw new DataFileException("Cannot read " + incomingFile + ": " + e.getMessage());
         }
-        return rows;
+        String path = fileManager.writeReport(completed, notCompleted, teams);
+        AppLogger.info("Rescue report generated: " + path);
+        return path;
     }
 
-    public void clearIncomingReports() throws DataFileException {
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(incomingFile))) {
-            writer.write(INCOMING_HEADER);
-            writer.newLine();
-        } catch (IOException e) {
-            throw new DataFileException("Cannot write " + incomingFile + ": " + e.getMessage());
+    //helpers
+
+    private void addTeam(RescueTeam team) throws DuplicateDataException {
+        if (findTeam(team.getTeamId()) != null) {
+            throw new DuplicateDataException("Duplicate team ID " + team.getTeamId());
+        }
+        teams.add(team);
+    }
+
+    private void addIncident(RescueIncident incident) throws DuplicateDataException {
+        if (findIncident(incident.getIncidentId()) != null) {
+            throw new DuplicateDataException("Duplicate incident ID " + incident.getIncidentId());
+        }
+        incidents.add(incident);
+        updateNextIncidentNumber(incident.getIncidentId());
+    }
+
+    /** Keeps the ID counter above the highest ID already used (e.g. INC-0007 -> next is 8). */
+    private void updateNextIncidentNumber(String incidentId) {
+        try {
+            int number = Integer.parseInt(incidentId.replace("INC-", ""));
+            nextIncidentNumber.accumulateAndGet(number + 1, Math::max);
+        } catch (NumberFormatException e) {
+            // IDs in another format do not affect the counter
         }
     }
 
-    //Save
+    /** Thread-safe: AtomicInteger gives every thread a different number without a lock. */
+    private String generateIncidentId() {
+        return String.format("INC-%04d", nextIncidentNumber.getAndIncrement());
+    }
 
-    public void saveIncidents(List<RescueIncident> incidents) throws DataFileException {
-        new File(dataDir).mkdirs();
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(incidentFile))) {
-            writer.write(INCIDENT_HEADER);
-            writer.newLine();
-            for (RescueIncident i : incidents) {
-                String[] columns = {
-                        i.getIncidentId(),
-                        i.getAnimal().getType().getName(),
-                        String.valueOf(i.getAnimal().getCount()),
-                        i.getCondition().getName(),
-                        i.getLocation(),
-                        String.valueOf(i.isImmediateDanger()),
-                        String.join(";", i.getSpecialRequirements()),
-                        i.getReporterContact(),
-                        String.valueOf(i.getPriorityScore()),
-                        i.getPriority().getName(),
-                        i.getStatus().getName(),
-                        i.getAssignedTeamId()};
-                writer.write(String.join(",", columns));
-                writer.newLine();
+    /** Writes the exception to the log file and returns it, so it can be thrown in one line. */
+    private <T extends RescueException> T logged(T exception) {
+        AppLogger.warning(exception.getClass().getSimpleName() + ": " + exception.getMessage());
+        return exception;
+    }
+
+    public synchronized RescueTeam findTeam(String teamId) {
+        if (teamId == null) {
+            return null;
+        }
+        for (RescueTeam t : teams) {
+            if (t.getTeamId().equalsIgnoreCase(teamId.trim())) {
+                return t;
             }
-        } catch (IOException e) {
-            throw new DataFileException("Cannot write " + incidentFile + ": " + e.getMessage());
         }
+        return null;
     }
 
-    public void saveTeams(List<RescueTeam> teams) throws DataFileException {
-        new File(dataDir).mkdirs();
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(teamFile))) {
-            writer.write(TEAM_HEADER);
-            writer.newLine();
-            for (RescueTeam t : teams) {
-                List<String> categoryNames = new ArrayList<>();
-                for (AnimalType a : t.getCategories()) {
-                    categoryNames.add(a.getName());
-                }
-                List<String> equipmentNames = new ArrayList<>();
-                for (Equipment e : t.getEquipment()) {
-                    equipmentNames.add(e.getName());
-                }
-                String[] columns = {
-                        t.getTeamId(),
-                        String.join(";", t.getMembers()),
-                        String.join(";", categoryNames),
-                        String.join(";", t.getSkills()),
-                        String.join(";", equipmentNames),
-                        t.getStatus().getName(),
-                        String.valueOf(t.getMaxIncidents()),
-                        String.valueOf(t.getCurrentLoad())};
-                writer.write(String.join(",", columns));
-                writer.newLine();
+    private RescueIncident findIncident(String incidentId) {
+        if (incidentId == null) {
+            return null;
+        }
+        for (RescueIncident i : incidents) {
+            if (i.getIncidentId().equalsIgnoreCase(incidentId.trim())) {
+                return i;
             }
-        } catch (IOException e) {
-            throw new DataFileException("Cannot write " + teamFile + ": " + e.getMessage());
         }
+        return null;
     }
 
-
-    public String writeReport(List<RescueIncident> completed, List<RescueIncident> notCompleted,
-                              List<RescueTeam> teams) throws DataFileException {
-        new File(dataDir).mkdirs();
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter(reportFile))) {
-            writer.write("URBAN WILDLIFE RESCUE REPORT - " + new Date());
-            writer.newLine();
-            writeSection(writer, "COMPLETED INCIDENTS", completed);
-            writeSection(writer, "PENDING / IN PROGRESS INCIDENTS", notCompleted);
-            writeSection(writer, "RESCUE TEAMS", teams);
-        } catch (IOException e) {
-            throw new DataFileException("Cannot write report: " + e.getMessage());
-        }
-        return reportFile;
+    public synchronized void saveAll() throws DataFileException {
+        fileManager.saveIncidents(incidents);
+        fileManager.saveTeams(teams);
     }
 
-    private void writeSection(BufferedWriter writer, String title, List<? extends Reportable> items)
-            throws IOException {
-        writer.newLine();
-        writer.write("=== " + title + " (" + items.size() + ") ===");
-        writer.newLine();
-        if (items.isEmpty()) {
-            writer.write("  none");
-            writer.newLine();
-        }
-        for (Reportable item : items) {
-            writer.write("  " + item.toReportLine());
-            writer.newLine();
-        }
+    /** Folder where the CSV files, report and log are stored. */
+    public String getDataFolder() {
+        return fileManager.getDataDir();
+    }
+
+    FileManager getFileManager() {
+        return fileManager;
+    }
+
+    TeamMatcher getTeamMatcher() {
+        return teamMatcher;
     }
 }

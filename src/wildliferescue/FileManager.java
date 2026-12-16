@@ -10,21 +10,27 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
+/** Reads and writes all CSV files and the rescue report. */
 public class FileManager {
-    private static final String DATA_DIR = "data";
-    private static final String incidentFile = DATA_DIR + "/incidents.csv";
-    private static final String  = DATA_DIR + "/teams.csv";
-    private static final String reportFile = DATA_DIR + "/rescue_report.txt";
+    private final String dataDir;
+    private final String incidentFile;
+    private final String teamFile;
+    private final String reportFile;
+    private final String incomingFile;
+    private static final String INCOMING_HEADER =
+            "animalType,count,condition,location,danger,requirements,reporter";
 
     private static final String INCIDENT_HEADER =
             "incidentId,animalType,count,condition,location,danger,requirements,reporter,score,priority,status,teamId";
     private static final String TEAM_HEADER =
             "teamId,members,categories,skills,equipment,status,maxIncidents,currentLoad";
 
+    /** Uses the default "data" folder in the project root. */
     public FileManager() {
         this("data");
     }
 
+    /** Uses another folder (the JUnit tests use a temporary folder). */
     public FileManager(String dataDir) {
         this.dataDir = dataDir;
         this.incidentFile = dataDir + "/incidents.csv";
@@ -37,6 +43,7 @@ public class FileManager {
         return dataDir;
     }
 
+    /** Splits a ';'-separated CSV cell into a list, ignoring blank parts. */
     public static List<String> split(String text) {
         List<String> result = new ArrayList<>();
         if (text == null || text.trim().isEmpty()) {
@@ -54,7 +61,7 @@ public class FileManager {
 
     public List<RescueTeam> loadTeams() throws DataFileException {
         List<RescueTeam> teams = new ArrayList<>();
-        File file = new File();
+        File file = new File(teamFile);
         if (!file.exists()) {
             return teams;                       // no file yet = no teams
         }
@@ -69,24 +76,25 @@ public class FileManager {
                 try {
                     teams.add(parseTeam(line));
                 } catch (RescueException e) {
-                    System.out.println("Skipping teams.csv line " + lineNumber + ": " + e.getMessage());
+                    skipLine("teams.csv", lineNumber, e.getMessage());
                 } catch (NumberFormatException e) {
-                    System.out.println("Skipping teams.csv line " + lineNumber + ": invalid number");
+                    skipLine("teams.csv", lineNumber, "invalid number");
                 }
             }
         } catch (IOException e) {
-            throw new DataFileException("Cannot read " +  + ": " + e.getMessage());
+            throw new DataFileException("Cannot read " + teamFile + ": " + e.getMessage());
         }
         return teams;
     }
 
+    /** Invalid CSV line: shown to the user, logged, and skipped so the rest of the file still loads. */
     private void skipLine(String fileName, int lineNumber, String reason) {
         String message = "Skipping " + fileName + " line " + lineNumber + ": " + reason;
         System.out.println(message);
         AppLogger.warning(message);
     }
 
-    private RescueTeam parseTeam(String line) throws RescueException {
+    private RescueTeam parseTeam(String line) throws RescueException{
         String[] c = line.split(",", -1);
         if (c.length != 8) {
             throw new DataFileException("Expected 8 columns but found " + c.length);
@@ -117,9 +125,9 @@ public class FileManager {
                 try {
                     incidents.add(parseIncident(line));
                 } catch (RescueException e) {
-                    System.out.println("Skipping incidents.csv line " + lineNumber + ": " + e.getMessage());
+                    skipLine("incidents.csv", lineNumber, e.getMessage());
                 } catch (NumberFormatException e) {
-                    System.out.println("Skipping incidents.csv line " + lineNumber + ": invalid number");
+                    skipLine("incidents.csv", lineNumber, "invalid number");
                 }
             }
         } catch (IOException e) {
@@ -142,6 +150,42 @@ public class FileManager {
         incident.setStatus(IncidentStatus.parse(c[10]));
         incident.setAssignedTeamId(c[11].trim());
         return incident;
+    }
+
+    /**
+     * Reads new reports waiting in incoming_reports.csv (used for concurrent processing).
+     * Each row: animalType,count,condition,location,danger,requirements,reporter
+     */
+    public List<String[]> loadIncomingReports() throws DataFileException {
+        List<String[]> rows = new ArrayList<>();
+        File file = new File(incomingFile);
+        if (!file.exists()) {
+            return rows;
+        }
+        try (BufferedReader reader = new BufferedReader(new FileReader(file))) {
+            String line;
+            int lineNumber = 0;
+            while ((line = reader.readLine()) != null) {
+                lineNumber++;
+                if (lineNumber == 1 || line.trim().isEmpty()) {
+                    continue;
+                }
+                rows.add(line.split(",", -1));
+            }
+        } catch (IOException e) {
+            throw new DataFileException("Cannot read " + incomingFile + ": " + e.getMessage());
+        }
+        return rows;
+    }
+
+    /** Empties incoming_reports.csv after processing so reports are not imported twice. */
+    public void clearIncomingReports() throws DataFileException {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(incomingFile))) {
+            writer.write(INCOMING_HEADER);
+            writer.newLine();
+        } catch (IOException e) {
+            throw new DataFileException("Cannot write " + incomingFile + ": " + e.getMessage());
+        }
     }
 
     //Save
@@ -175,7 +219,7 @@ public class FileManager {
 
     public void saveTeams(List<RescueTeam> teams) throws DataFileException {
         new File(dataDir).mkdirs();
-        try (BufferedWriter writer = new BufferedWriter(new FileWriter())) {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(teamFile))) {
             writer.write(TEAM_HEADER);
             writer.newLine();
             for (RescueTeam t : teams) {
@@ -200,32 +244,41 @@ public class FileManager {
                 writer.newLine();
             }
         } catch (IOException e) {
-            throw new DataFileException("Cannot write " +  + ": " + e.getMessage());
+            throw new DataFileException("Cannot write " + teamFile + ": " + e.getMessage());
         }
     }
 
-    public String writeReport(List<RescueIncident> completed, List<RescueIncident> pending)
-            throws DataFileException {
+    /**
+     * Writes the rescue report. Every section is a list of Reportable objects, so incidents
+     * and teams are written by the same method (polymorphism through the Reportable interface).
+     */
+    public String writeReport(List<RescueIncident> completed, List<RescueIncident> notCompleted,
+                              List<RescueTeam> teams) throws DataFileException {
         new File(dataDir).mkdirs();
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(reportFile))) {
-            writer.write("RESCUE REPORT - " + new Date());
+            writer.write("URBAN WILDLIFE RESCUE REPORT - " + new Date());
             writer.newLine();
-            writer.write("=== COMPLETED (" + completed.size() + ") ===");
-            writer.newLine();
-            for (RescueIncident i : completed) {
-                writer.write(i.toReportLine());
-                writer.newLine();
-            }
-            writer.write("=== PENDING / IN PROGRESS (" + pending.size() + ") ===");
-            writer.newLine();
-            for (RescueIncident i : pending) {
-                writer.write(i.toReportLine());
-                writer.newLine();
-            }
+            writeSection(writer, "COMPLETED INCIDENTS", completed);
+            writeSection(writer, "PENDING / IN PROGRESS INCIDENTS", notCompleted);
+            writeSection(writer, "RESCUE TEAMS", teams);
         } catch (IOException e) {
             throw new DataFileException("Cannot write report: " + e.getMessage());
         }
         return reportFile;
     }
-}
 
+    private void writeSection(BufferedWriter writer, String title, List<? extends Reportable> items)
+            throws IOException {
+        writer.newLine();
+        writer.write("=== " + title + " (" + items.size() + ") ===");
+        writer.newLine();
+        if (items.isEmpty()) {
+            writer.write("  none");
+            writer.newLine();
+        }
+        for (Reportable item : items) {
+            writer.write("  " + item.toReportLine());
+            writer.newLine();
+        }
+    }
+}

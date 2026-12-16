@@ -1,0 +1,5 @@
+teamId,members,categories,skills,equipment,status,maxIncidents,currentLoad
+T01,Nimal Perera;Kasun Silva,BIRD,bird handling;first aid,animal carrier;net,AVAILABLE,2,0
+T02,Ruwan Fernando;Dilini Jayasuriya;Amal Kumara,MAMMAL;BIRD,rooftop rescue;first aid,climbing equipment;ladder;animal carrier,AVAILABLE,3,1
+T03,Sajith Bandara;Ishara Weerasinghe,REPTILE,snake handling,snake hook;animal carrier,AVAILABLE,2,0
+T04,Chamari Dias;Pradeep Rathnayake,MAMMAL,water rescue,boat;rope,UNAVAILABLE,2,0

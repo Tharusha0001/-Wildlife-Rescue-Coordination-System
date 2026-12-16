@@ -1,0 +1,5 @@
+animalType,count,condition,location,danger,requirements,reporter
+BIRD,2,TRAPPED,Tree near Colombo railway station,true,climbing equipment,Kamal 0778889990
+REPTILE,1,INJURED,Highway junction Kottawa,true,snake hook,Priya 0763334445
+FISH,1,INJURED,Beira Lake,false,,Unknown 0700000000
+MAMMAL,1,ABANDONED,,false,animal carrier,Nuwan 0721112223

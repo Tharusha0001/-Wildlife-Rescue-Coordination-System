@@ -1,0 +1,6 @@
+incidentId,animalType,count,condition,location,danger,requirements,reporter,score,priority,status,teamId
+INC-0001,MAMMAL,1,TRAPPED,Roof of Galle Road shop,true,climbing equipment,Saman 0771234567,83,CRITICAL,ASSIGNED,T02
+INC-0002,BIRD,3,INJURED,Viharamahadevi Park,false,animal carrier,Nadeesha 0712345678,54,MEDIUM,REPORTED,
+INC-0003,REPTILE,1,DISPLACED,House garden in Nugegoda,false,snake hook,Ravi 0759876543,28,LOW,COMPLETED,T03
+INC-0004,MAMMAL,2,INJURED,Near Kelani river bank,true,boat,Hasini 0701122334,96,CRITICAL,PENDING_ASSIGNMENT,
+INC-0005,BIRD,2,INJURED,4,true,87,545,81,CRITICAL,REPORTED,
