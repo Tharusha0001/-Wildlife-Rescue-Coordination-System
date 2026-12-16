@@ -1,5 +1,22 @@
 package wildliferescue;
 
+import wildliferescue.exception.DuplicateDataException;
+import wildliferescue.exception.InvalidInputException;
+import wildliferescue.exception.RescueException;
+import wildliferescue.exception.TeamAssignmentException;
+import wildliferescue.model.Animal;
+import wildliferescue.model.AnimalType;
+import wildliferescue.model.Condition;
+import wildliferescue.model.IncidentStatus;
+import wildliferescue.model.PriorityLevel;
+import wildliferescue.model.RescueIncident;
+import wildliferescue.model.RescueTeam;
+import wildliferescue.model.TeamStatus;
+import wildliferescue.service.IncidentManager;
+import wildliferescue.service.PriorityCalculator;
+import wildliferescue.service.TeamMatcher;
+import wildliferescue.util.FileManager;
+
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * All 24 unit and integration tests for the Urban Wildlife Rescue Coordination System.
+ * All 27 unit and integration tests for the Urban Wildlife Rescue Coordination System.
  * Tests that save data use a temporary folder, so the real "data" folder is never changed.
  */
 class WildlifeRescueTest {
@@ -49,12 +66,12 @@ class WildlifeRescueTest {
         tempDir.toFile().delete();
     }
 
-    // ================================================================ PriorityCalculator (brief section 3)
+    // PriorityCalculator (brief section 3)
 
     private RescueIncident incident(String type, int count, Condition condition, String location,
                                     boolean danger) throws RescueException {
         return new RescueIncident("INC-0001", Animal.create(type, count), condition, location,
-                danger, List.of(), "Tester 0770000000");
+                danger, List.of(), "Tester 0771234567");
     }
 
     @Test
@@ -152,7 +169,7 @@ class WildlifeRescueTest {
                 List.of(AnimalType.BIRD), List.of(), List.of(), TeamStatus.AVAILABLE, 2, 3));
     }
 
-    // ================================================================ TeamMatcher (brief section 4)
+    //TeamMatcher (brief section 4)
 
     private RescueTeam matcherTeam(String id, AnimalType type, List<String> equipment, TeamStatus status, int load)
             throws InvalidInputException {
@@ -162,7 +179,7 @@ class WildlifeRescueTest {
     @Test
     void returnsOnlySuitableTeamsLeastBusyFirst() throws RescueException {
         RescueIncident incident = new RescueIncident("INC-0001", Animal.create("BIRD", 1), Condition.TRAPPED,
-                "Rooftop", true, List.of("ladder"), "Tester 077");
+                "Rooftop", true, List.of("ladder"), "Tester 0771234567");
         List<RescueTeam> teams = List.of(
                 matcherTeam("BUSY", AnimalType.BIRD, List.of("ladder"), TeamStatus.AVAILABLE, 2),
                 matcherTeam("FREE", AnimalType.BIRD, List.of("ladder"), TeamStatus.AVAILABLE, 0),
@@ -180,15 +197,15 @@ class WildlifeRescueTest {
     @Test
     void noSuitableTeamGivesEmptyList() throws RescueException {
         RescueIncident incident = new RescueIncident("INC-0002", Animal.create("MAMMAL", 1), Condition.INJURED,
-                "River", true, List.of("boat"), "Tester 077");
+                "River", true, List.of("boat"), "Tester 0771234567");
         List<RescueTeam> teams = List.of(matcherTeam("T01", AnimalType.BIRD, List.of("boat"), TeamStatus.AVAILABLE, 0));
         assertTrue(matcher.findSuitable(incident, teams).isEmpty());
     }
 
-    // ================================================================ IncidentManager (use cases, exceptions, files, concurrency)
+    //IncidentManager (use cases, exceptions, files, concurrency)
 
     private RescueIncident reportBirdNeedingLadder() throws RescueException {
-        return manager.reportIncident("BIRD", 1, "TRAPPED", "Rooftop", true, List.of("ladder"), "Tester 077");
+        return manager.reportIncident("BIRD", 1, "TRAPPED", "Rooftop", true, List.of("ladder"), "Tester 0771234567");
     }
 
     @Test
@@ -203,9 +220,9 @@ class WildlifeRescueTest {
     @Test
     void invalidAnimalTypeAndMissingLocationAreRejected() {
         assertThrows(InvalidInputException.class, () ->
-                manager.reportIncident("FISH", 1, "INJURED", "Lake", false, List.of(), "Tester 077"));
+                manager.reportIncident("FISH", 1, "INJURED", "Lake", false, List.of(), "Tester 0771234567"));
         assertThrows(InvalidInputException.class, () ->
-                manager.reportIncident("BIRD", 1, "INJURED", "  ", false, List.of(), "Tester 077"));
+                manager.reportIncident("BIRD", 1, "INJURED", "  ", false, List.of(), "Tester 0771234567"));
     }
 
     @Test
@@ -272,7 +289,7 @@ class WildlifeRescueTest {
         reloaded.loadData();
         assertEquals(1, reloaded.getAllIncidents().size());
         assertEquals(1, reloaded.getAllTeams().size());
-        RescueIncident next = reloaded.reportIncident("MAMMAL", 1, "INJURED", "Road", true, List.of(), "T 077");
+        RescueIncident next = reloaded.reportIncident("MAMMAL", 1, "INJURED", "Road", true, List.of(), "Tester 0771234567");
         assertEquals("INC-0002", next.getIncidentId());
     }
 
@@ -283,7 +300,7 @@ class WildlifeRescueTest {
         ExecutorService pool = Executors.newFixedThreadPool(4);
         for (int i = 0; i < reports; i++) {
             pool.submit(() -> {
-                ids.add(manager.reportIncident("BIRD", 1, "INJURED", "Park", false, List.of(), "Tester 077")
+                ids.add(manager.reportIncident("BIRD", 1, "INJURED", "Park", false, List.of(), "Tester 0771234567")
                         .getIncidentId());
                 return null;
             });
@@ -294,6 +311,31 @@ class WildlifeRescueTest {
         Set<String> unique = new HashSet<>(ids);
         assertEquals(reports, unique.size());
         assertEquals(reports, manager.getAllIncidents().size());
+    }
+    @Test
+    void locationWithoutWordsAndContactWithoutPhoneAreRejected() {
+        assertThrows(InvalidInputException.class, () ->
+                manager.reportIncident("BIRD", 1, "INJURED", "4", false, List.of(), "Tester 0771234567"));
+        assertThrows(InvalidInputException.class, () ->
+                manager.reportIncident("BIRD", 1, "INJURED", "City park", false, List.of(), "545"));
+        assertEquals(0, manager.getAllIncidents().size());
+    }
+
+    @Test
+    void invalidDangerValueInCsvIsSkipped() throws Exception {
+        Files.writeString(tempDir.resolve("incidents.csv"),
+                "incidentId,animalType,count,condition,location,danger,requirements,reporter,score,priority,status,teamId\n"
+                        + "INC-0001,BIRD,1,INJURED,Park,false,,Tester 0771234567,48,MEDIUM,REPORTED,\n"
+                        + "INC-0002,BIRD,1,INJURED,Park,yes,,Tester 0771234567,48,MEDIUM,REPORTED,\n");
+        manager.loadData();
+        assertEquals(1, manager.getAllIncidents().size());
+    }
+
+    @Test
+    void fullTeamLoadedAsAvailableBecomesAssigned() throws InvalidInputException {
+        RescueTeam team = team(TeamStatus.AVAILABLE, 2, 2);
+        assertEquals(TeamStatus.ASSIGNED, team.getStatus());
+        assertFalse(team.isAvailable());
     }
 
     @Test
