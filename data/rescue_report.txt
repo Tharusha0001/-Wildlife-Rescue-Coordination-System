@@ -1,0 +1,15 @@
+URBAN WILDLIFE RESCUE REPORT - Wed Dec 16 07:20:09 IST 2026
+
+=== COMPLETED INCIDENTS (1) ===
+  INC-0003  LOW      REPTILE x1  DISPLACED at House garden in Nugegoda  (team T03)
+
+=== PENDING / IN PROGRESS INCIDENTS (3) ===
+  INC-0004  CRITICAL MAMMAL  x2  INJURED   at Near Kelani river bank  (no team)
+  INC-0001  CRITICAL MAMMAL  x1  TRAPPED   at Roof of Galle Road shop  (team T02)
+  INC-0002  MEDIUM   BIRD    x3  INJURED   at Viharamahadevi Park  (no team)
+
+=== RESCUE TEAMS (4) ===
+  T01   AVAILABLE   load 0/2  animals [BIRD]  members 2
+  T02   AVAILABLE   load 1/3  animals [MAMMAL, BIRD]  members 3
+  T03   AVAILABLE   load 0/2  animals [REPTILE]  members 2
+  T04   UNAVAILABLE load 0/2  animals [MAMMAL]  members 2
